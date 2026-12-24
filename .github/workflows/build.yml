@@ -1,0 +1,49 @@
+name: Build Keyword Counter v2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2]
+    paths:
+      - "keyword_counter_v2.py"
+      - "requirements.txt"
+      - ".github/workflows/build.yml"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build executable with PyInstaller
+        run: |
+          pyinstaller --noconfirm --onefile --windowed \
+            --collect-all fugashi \
+            --collect-all unidic_lite \
+            --collect-all jieba \
+            --collect-all pythainlp \
+            --name KeywordCounter_v2 \
+            keyword_counter_v2.py
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeywordCounter_v2-${{ matrix.os }}
+          path: dist/*
+          retention-days: 90
