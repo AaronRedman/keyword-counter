@@ -32,14 +32,15 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Build executable with PyInstaller
-        run: |
-          pyinstaller --noconfirm --onefile --windowed \
-            --collect-all fugashi \
-            --collect-all unidic_lite \
-            --collect-all jieba \
-            --collect-all pythainlp \
-            --name KeywordCounter_v2 \
-            keyword_counter_v2.py
+          shell: pwsh
+          run: |
+            pyinstaller --noconfirm --onefile --windowed `
+              --collect-all fugashi `
+              --collect-all unidic_lite `
+              --collect-all jieba `
+              --collect-all pythainlp `
+              --name KeywordCounter_v2 `
+              keyword_counter_v2.py- name: Build executable with PyInstaller
 
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
