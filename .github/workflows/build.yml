@@ -14,7 +14,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+            shell: pwsh
+            artifact_name: KeywordCounter_v2-windows-latest
+          - os: macos-latest
+            shell: bash
+            artifact_name: KeywordCounter_v2-macos-latest
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -27,24 +33,38 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
+        shell: ${{ matrix.shell }}
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Build executable with PyInstaller
-          shell: pwsh
-          run: |
-            pyinstaller --noconfirm --onefile --windowed `
-              --collect-all fugashi `
-              --collect-all unidic_lite `
-              --collect-all jieba `
-              --collect-all pythainlp `
-              --name KeywordCounter_v2 `
-              keyword_counter_v2.py- name: Build executable with PyInstaller
+      - name: Build executable with PyInstaller (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --onefile --windowed `
+            --collect-all fugashi `
+            --collect-all unidic_lite `
+            --collect-all jieba `
+            --collect-all pythainlp `
+            --name KeywordCounter_v2 `
+            keyword_counter_v2.py
+
+      - name: Build executable with PyInstaller (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile --windowed \
+            --collect-all fugashi \
+            --collect-all unidic_lite \
+            --collect-all jieba \
+            --collect-all pythainlp \
+            --name KeywordCounter_v2 \
+            keyword_counter_v2.py
 
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KeywordCounter_v2-${{ matrix.os }}
+          name: ${{ matrix.artifact_name }}
           path: dist/*
           retention-days: 90
