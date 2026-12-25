@@ -959,4 +959,253 @@ class Main(Tk):
         status_txt = (
             f"Tokenizers: fugashi={'OK' if caps['fugashi'] else 'MISSING'} | "
             f"jieba={'OK' if caps['jieba'] else 'MISSING'} | "
-            f"
+            f"pythainlp={'OK' if caps['pythainlp'] else 'MISSING'} | "
+            f"parquet={'OK' if caps['pyarrow'] else 'CSV fallback'}"
+        )
+        status_fg = "#A7F3D0" if all(caps.values()) else "#FDE68A"
+        Label(self, text=status_txt, fg=status_fg, bg="#2C2C2E", font=("Arial", 9)).pack(fill=X, ipady=3)
+
+        # Inputs
+        input_frame = Frame(self, bg="#4A4A4C")
+        input_frame.pack(pady=10)
+
+        Label(input_frame, text="INPUT FOLDER", font=self.font3, fg="#EEEEEE", bg="#4A4A4C").grid(row=0, column=0, sticky=E)
+        self.folder_entry = Entry(input_frame, width=54, font=self.font4)
+        self.folder_entry.grid(row=0, column=1, padx=10)
+        Button(input_frame, text="SELECT", font=self.font3, width=8, fg="#EEEEEE", bg="#3A3A3C", command=self.select_folder).grid(row=0, column=2)
+
+        Label(input_frame, text="DOC NAME FILE", font=self.font3, fg="#EEEEEE", bg="#4A4A4C").grid(row=1, column=0, sticky=E)
+        self.doc_name_entry = Entry(input_frame, width=54, font=self.font4)
+        self.doc_name_entry.grid(row=1, column=1, padx=10, pady=5)
+        Button(input_frame, text="SELECT", font=self.font3, width=8, fg="#EEEEEE", bg="#3A3A3C", command=self.select_doc_name_file).grid(row=1, column=2)
+
+        Label(input_frame, text="KEYWORDS FILE", font=self.font3, fg="#EEEEEE", bg="#4A4A4C").grid(row=2, column=0, sticky=E)
+        self.keywords_entry = Entry(input_frame, width=54, font=self.font4)
+        self.keywords_entry.grid(row=2, column=1, padx=10)
+        Button(input_frame, text="SELECT", font=self.font3, width=8, fg="#EEEEEE", bg="#3A3A3C", command=self.select_keywords_file).grid(row=2, column=2)
+
+        Label(input_frame, text="OUTPUT FOLDER", font=self.font3, fg="#EEEEEE", bg="#4A4A4C").grid(row=3, column=0, sticky=E)
+        self.output_folder_entry = Entry(input_frame, width=54, font=self.font4)
+        self.output_folder_entry.grid(row=3, column=1, padx=10, pady=5)
+        Button(input_frame, text="SELECT", font=self.font3, width=8, fg="#EEEEEE", bg="#3A3A3C", command=self.select_output_folder).grid(row=3, column=2)
+
+        # Toggles
+        opts = Frame(self, bg="#4A4A4C")
+        opts.pack(pady=4)
+
+        Checkbutton(opts, text="Include English Keyword-forms", variable=self.include_english_var, fg="#EEEEEE", bg="#4A4A4C", selectcolor="#2C2C2E").grid(row=0, column=0, padx=6)
+        Checkbutton(opts, text="Audit & Language Summaries", variable=self.audit_summaries_var, fg="#EEEEEE", bg="#4A4A4C", selectcolor="#2C2C2E").grid(row=0, column=1, padx=6)
+        Checkbutton(opts, text="Full Context Index (no sampling)", variable=self.full_context_var, fg="#EEEEEE", bg="#4A4A4C", selectcolor="#2C2C2E").grid(row=0, column=2, padx=6)
+        Checkbutton(opts, text="Export Unused Forms", variable=self.unused_forms_var, fg="#EEEEEE", bg="#4A4A4C", selectcolor="#2C2C2E").grid(row=0, column=3, padx=6)
+        Checkbutton(opts, text="Append Timestamp", variable=self.timestamp_var, fg="#EEEEEE", bg="#4A4A4C", selectcolor="#2C2C2E").grid(row=0, column=4, padx=6)
+
+        Label(opts, text="Context Format:", fg="#EEEEEE", bg="#4A4A4C").grid(row=0, column=5, padx=(8, 2))
+        OptionMenu(opts, self.context_format_var, "parquet", "csv.gz", "csv").grid(row=0, column=6)
+
+        # Action row
+        action_row = Frame(self, bg="#4A4A4C")
+        action_row.pack(pady=8)
+        self.output_button = Button(action_row, text="OUTPUT", font=self.font3, width=10, fg="#EEEEEE", bg="#3A3A3C", command=self.start_output_thread)
+        self.output_button.pack(side=LEFT, padx=6)
+        Button(action_row, text="CLEAR", font=self.font3, width=10, fg="#EEEEEE", bg="#3A3A3C", command=self.clear_all).pack(side=LEFT, padx=6)
+        self.status_label = Label(action_row, text="Ready", fg="#E5E7EB", bg="#4A4A4C", font=self.font2)
+        self.status_label.pack(side=LEFT, padx=12)
+
+        # File viewer bar
+        nav_frame = Frame(self, bg="#4A4A4C")
+        nav_frame.pack(pady=6)
+        Label(nav_frame, text="CURRENT TEXT FILE", font=self.font3, fg="#EEEEEE", bg="#4A4A4C").grid(row=0, column=0, sticky=E)
+        self.textfile_entry = Entry(nav_frame, width=44, font=self.font4)
+        self.textfile_entry.grid(row=0, column=1, padx=10)
+        Button(nav_frame, text="PREV", font=self.font3, width=8, fg="#EEEEEE", bg="#3A3A3C", command=self.previous).grid(row=0, column=2)
+        Button(nav_frame, text="NEXT", font=self.font3, width=8, fg="#EEEEEE", bg="#3A3A3C", command=self.next).grid(row=0, column=3, padx=10)
+
+        # Listbox + sentences
+        out_frame = Frame(self, bg="#4A4A4C")
+        out_frame.pack(padx=10, pady=10, fill="both", expand=True)
+
+        kw_frame = Frame(out_frame)
+        kw_frame.pack(side=LEFT, padx=10)
+        self.keyword_listbox = Listbox(kw_frame, width=45, height=22, font=self.font6)
+        self.keyword_listbox.pack(side=LEFT)
+        self.keyword_listbox.bind("<ButtonRelease-1>", self.display_keyword_lines)
+        sb = Scrollbar(kw_frame, orient=VERTICAL, command=self.keyword_listbox.yview)
+        sb.pack(side=RIGHT, fill=Y)
+        self.keyword_listbox.config(yscrollcommand=sb.set)
+
+        sent_frame = Frame(out_frame)
+        sent_frame.pack(side=LEFT, padx=10, fill="both", expand=True)
+        self.output_box = scrolledtext.ScrolledText(sent_frame, wrap=WORD, width=68, height=26)
+        self.output_box.pack(fill="both", expand=True)
+
+    def select_folder(self):
+        p = filedialog.askdirectory(initialdir=os.getcwd(), title="Select Input Folder")
+        if p:
+            self.folder_entry.delete(0, END)
+            self.folder_entry.insert(0, p)
+
+    def select_output_folder(self):
+        p = filedialog.askdirectory(initialdir=os.getcwd(), title="Select Output Folder")
+        if p:
+            self.output_folder_entry.delete(0, END)
+            self.output_folder_entry.insert(0, p)
+
+    def select_doc_name_file(self):
+        p = filedialog.askopenfilename(initialdir=os.getcwd(), filetypes=[("Excel Files", "*.xlsx"), ("CSV Files", "*.csv")])
+        if p:
+            self.doc_name_entry.delete(0, END)
+            self.doc_name_entry.insert(0, p)
+
+    def select_keywords_file(self):
+        p = filedialog.askopenfilename(initialdir=os.getcwd(), filetypes=[("Excel Files", "*.xlsx"), ("CSV Files", "*.csv")])
+        if p:
+            self.keywords_entry.delete(0, END)
+            self.keywords_entry.insert(0, p)
+
+    def start_output_thread(self):
+        folder = self.folder_entry.get().strip()
+        doc_file = self.doc_name_entry.get().strip()
+        kw_file = self.keywords_entry.get().strip()
+        out_folder = self.output_folder_entry.get().strip() or None
+
+        if not folder:
+            messagebox.showerror("Error", "No input folder selected.")
+            return
+        if not doc_file:
+            messagebox.showerror("Error", "No doc name file selected.")
+            return
+        if not kw_file:
+            messagebox.showerror("Error", "No keywords file selected.")
+            return
+
+        self.output_button.configure(state=DISABLED)
+        self.status_label.configure(text="Processing in background...")
+
+        params = {
+            "folder": folder,
+            "doc_file": doc_file,
+            "kw_file": kw_file,
+            "out_folder": out_folder,
+            "include_english": self.include_english_var.get(),
+            "audit": self.audit_summaries_var.get(),
+            "context": self.full_context_var.get(),
+            "unused_forms": self.unused_forms_var.get(),
+            "ctx_fmt": self.context_format_var.get(),
+            "timestamp": self.timestamp_var.get(),
+        }
+        threading.Thread(target=self._run_worker, args=(params,), daemon=True).start()
+
+    def _run_worker(self, params: dict):
+        try:
+            self.data_manager.load_files(params["doc_file"], params["kw_file"])
+            created = self.data_manager.process_text_folder(
+                input_folder_path=params["folder"],
+                keywords_file_path=params["kw_file"],
+                output_folder_path=params["out_folder"],
+                include_english_forms=params["include_english"],
+                generate_audit_and_summaries=params["audit"],
+                export_full_context_index=params["context"],
+                export_unused_forms=params["unused_forms"],
+                context_format=params["ctx_fmt"],
+                append_timestamp=params["timestamp"],
+            )
+            self.after(0, lambda: self._on_success(created, params["include_english"]))
+        except Exception as exc:
+            err_msg = str(exc)
+            self.after(0, lambda: self._on_error(err_msg))
+
+    def _on_success(self, created: dict[str, str], include_english: bool):
+        self.output_button.configure(state=NORMAL)
+        self.status_label.configure(text="Done")
+        summary = "\n".join(f"- {k}: {os.path.basename(v)}" for k, v in created.items())
+        warn_note = f"\n\nWarnings ({len(self.data_manager.warnings)}): check run_manifest JSON." if self.data_manager.warnings else ""
+        messagebox.showinfo("Success", f"Outputs generated:\n{summary}{warn_note}")
+
+        if self.data_manager.text_files_paths:
+            self.file_number = 0
+            self._load_file_into_viewer(self.file_number, include_english)
+
+    def _on_error(self, err_msg: str):
+        self.output_button.configure(state=NORMAL)
+        self.status_label.configure(text="Error")
+        messagebox.showerror("Error", f"Processing failed:\n{err_msg}")
+
+    def _load_file_into_viewer(self, idx: int, include_english: bool | None = None):
+        if include_english is None:
+            include_english = self.include_english_var.get()
+        current_textfile = self.data_manager.text_files_paths[idx]
+        self.textfile_entry.delete(0, END)
+        self.textfile_entry.insert(0, current_textfile)
+        meta = self.data_manager._get_textfile_metadata(current_textfile)
+        res = self.data_manager.analyze_text_file(current_textfile, meta["Language"], include_english_forms=include_english)
+        self.display_keywords(
+            (res["total_words"], res["total_keywords"], res["keyword_counts"], res["keyword_lines"]),
+            meta,
+        )
+
+    def previous(self):
+        self.clear()
+        if self.file_number > 0:
+            self.file_number -= 1
+            self._load_file_into_viewer(self.file_number)
+
+    def next(self):
+        self.clear()
+        if self.file_number < len(self.data_manager.text_files_paths) - 1:
+            self.file_number += 1
+            self._load_file_into_viewer(self.file_number)
+
+    def display_keywords(self, keywords_data: tuple, file_metadata: dict):
+        self.keyword_listbox.delete(0, END)
+        self.keyword_lines = keywords_data[3]
+
+        self.keyword_listbox.insert(END, f"  File Name: {file_metadata['File Name']}")
+        self.keyword_listbox.insert(END, f"  Year: {file_metadata['Year']}")
+        self.keyword_listbox.insert(END, f"  Language: {file_metadata['Language']}")
+        self.keyword_listbox.insert(END, f"  Total Words (Raw): {keywords_data[0]}")
+        self.keyword_listbox.insert(END, " ")
+        self.keyword_listbox.insert(END, f"  {'Keywords'.upper()}")
+        self.keyword_listbox.insert(END, f"  Total: {keywords_data[1]}")
+        self.keyword_listbox.insert(END, " ")
+        self.keyword_listbox.insert(END, "  Click a keyword to view sentences")
+        self.keyword_listbox.itemconfig(END, {"fg": "red"})
+        self.keyword_listbox.insert(END, " ")
+
+        if keywords_data[1] > 0:
+            for keyword, count in keywords_data[2].items():
+                if count > 0:
+                    self.keyword_listbox.insert(END, f"  {keyword}:    {count}")
+        else:
+            self.keyword_listbox.insert(END, "  No Keywords Found!")
+
+    def display_keyword_lines(self, event):
+        try:
+            self.output_box.configure(state=NORMAL)
+            selected_index = self.keyword_listbox.curselection()
+            if selected_index:
+                selected_item = self.keyword_listbox.get(selected_index)
+                keyword = selected_item.split(":")[0].strip()
+                self.output_box.delete("1.0", END)
+                for number, line in enumerate(self.keyword_lines.get(keyword, []), start=1):
+                    self.output_box.insert(END, f"{number}. {line}\n\n")
+            self.output_box.configure(state=DISABLED)
+        except KeyError:
+            pass
+
+    def clear(self):
+        self.output_box.configure(state=NORMAL)
+        self.keyword_listbox.delete(0, END)
+        self.output_box.delete("1.0", END)
+        self.textfile_entry.delete(0, END)
+
+    def clear_all(self):
+        self.folder_entry.delete(0, END)
+        self.doc_name_entry.delete(0, END)
+        self.keywords_entry.delete(0, END)
+        self.output_folder_entry.delete(0, END)
+        self.clear()
+
+
+if __name__ == "__main__":
+    app = Main()
+    app.mainloop()
