@@ -11,41 +11,24 @@ on:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            artifact_name: KeywordCounter_v2-windows-latest
-          - os: macos-latest
-            artifact_name: KeywordCounter_v2-macos-latest
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Install dependencies (Windows)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Install dependencies (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-
       - name: Build executable with PyInstaller (Windows)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           pyinstaller --noconfirm --onefile --windowed `
@@ -56,21 +39,9 @@ jobs:
             --name KeywordCounter_v2 `
             keyword_counter_v2.py
 
-      - name: Build executable with PyInstaller (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          pyinstaller --noconfirm --onefile --windowed \
-            --collect-all fugashi \
-            --collect-all unidic_lite \
-            --collect-all jieba \
-            --collect-all pythainlp \
-            --name KeywordCounter_v2 \
-            keyword_counter_v2.py
-
       - name: Upload executable artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact_name }}
+          name: KeywordCounter_v2-windows-latest
           path: dist/*
           retention-days: 90
